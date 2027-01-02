@@ -30,6 +30,29 @@ Inference rules for the review:
 - State the assumed opponent spread and item, the HP reading behind each claim, and whether a roll or a crit explains it.
 - Use your own exact set, and flag a saved set whose stats don't match the game's (the trial found a Politoed paste with 31 HP SP where the game showed 32).
 
+## One game model
+
+`game-state.mjs` is the one place that knows the state of a battle and the rules that say what follows from a line. It takes one event at a time (`apply`) and answers in between: who stands where on each side, who has fainted, who is on the bench, HP where it was read, stat stages, statuses, Mega forms, the field, who has moved this turn, what a move can be aimed at from a place, and whether an event can happen now (`illegal`). It also holds the game's tables: what sets a weather or a terrain, the end-of-turn HP changes with their sizes, the target kinds.
+
+Two users stand on it:
+
+- **The review's loop** (`battle-loop.mjs`): `Battle` extends it. It replays a finished turn log and adds what only a review follows (items, abilities, the boards its rules judge).
+- **The parser** (`parse.mjs`): it applies each event as it writes it and reads the state back while it is still deciding. It also tells the state what the turn log has no line for: a status (`{ type: 'status' }`), partners changing places (`{ type: 'swap' }`), and a field message for which no line was written.
+
+This is step 1 of rebuilding the parser so that it needs no rule written for a single observed scenario (`docs/DECISIONS.md`, 2027-01-02). It changes no output. Where the parser and the loop behaved differently before, both ways are kept under their own names, and the parser still keeps some state of its own:
+
+| What | The loop | The parser | Kept as |
+| --- | --- | --- | --- |
+| The field | as the last choose screen showed it, plus what moves and abilities set since | as the messages told it, from start line to end line; Trick Room counted as five turns | `field` and `told` |
+| A place whose plate was not read on a choose screen | empty | whoever stood there before | the parser hands the state that board |
+| A Mega form's name | also before the Mega Evolution, where the log names it early | from the Mega Evolution on | `nameNow`, which `Battle` overrides |
+| Chilly Reception | does not set snow for the moves after it | names it as the setter of snow | `NOT_IN_THE_LOOP` |
+| End-of-turn sizes in percent | a range (a sixteenth is 5, 6 or 7) | one number for a gain and for a Life Orb (6, 25, 10), none for a loss | `sizeFits` and the parser's `deltaOf`; the shares are one table |
+| Who has fainted | until a choose screen shows it again, or a Revival Blessing | three counts of its own (`standing`, `endByFaints`, `splitGames`), each with another rule for a sign of life | not moved |
+| The last move | reset at each choose screen | kept across it | not moved: resetting it changes 6 lines of one saved reading |
+| HP | the last reading, in percent | worked out after all lines are read (`lastKnown`, `ownMax`) | not moved |
+| Names met so far | the Pokémon its events named | also the team preview and the plates of later screens (`known`) | not moved: it is a reading aid |
+
 ## Trial results (2026-10-30)
 
 | Trial | Source | Result |
