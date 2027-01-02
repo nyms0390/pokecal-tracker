@@ -10,7 +10,10 @@
 // choose screen after it, the end-of-turn HP changes no text was read for and the effect that fits their size.
 import { createField } from 'pokecal/src/engine/field.js';
 import { normalizeId } from 'pokecal/src/identifiers.js';
+import { BREAKS_SCREENS, END_OF_TURN, ENDS_TERRAIN, GameState, namedAs, NO_STAGES, SETS_ON_ENTRY, SIDES, SITRUS, sideOf, sizeFits, slotKey, STATUS } from './game-state.mjs';
 import { History, withHistory } from './review-history.mjs';
+
+export { BREAKS_SCREENS, END_OF_TURN, NO_STAGES, sizeFits, slotKey, STATUS };
 
 const CONSUMABLE = /berry|herb|seed|sash|gem|booster|balloon/i;
 const FRISKED = /frisk|察覺/i; // a berry another Pokémon's Frisk shows is still held
@@ -19,16 +22,8 @@ const CALLS_A_MOVE = new Set(['assist', 'copycat', 'mefirst', 'metronome', 'mirr
 // Moves after which a Pokémon's item is not the one it came with: its user's, and its target's.
 const CHANGES_OWN_ITEM = new Set(['trick', 'switcheroo', 'thief', 'covet', 'bestow', 'fling']);
 export const CHANGES_TARGET_ITEM = new Set(['trick', 'switcheroo', 'thief', 'covet', 'bestow', 'knockoff', 'corrosivegas']);
-// What changes the field for the moves after it in the same turn: abilities as their Pokémon comes in, and moves.
-const ABILITY_FIELD = { grassysurge: { terrain: 'grassy' }, psychicsurge: { terrain: 'psychic' }, electricsurge: { terrain: 'electric' }, mistysurge: { terrain: 'misty' }, drought: { weather: 'sun' }, drizzle: { weather: 'rain' }, sandstream: { weather: 'sand' }, snowwarning: { weather: 'snow' } };
-const MOVE_FIELD = { grassyterrain: { terrain: 'grassy' }, psychicterrain: { terrain: 'psychic' }, electricterrain: { terrain: 'electric' }, mistyterrain: { terrain: 'misty' }, sunnyday: { weather: 'sun' }, raindance: { weather: 'rain' }, sandstorm: { weather: 'sand' }, snowscape: { weather: 'snow' } };
-const SCREEN_MOVES = { reflect: 'Reflect', lightscreen: 'Light Screen', auroraveil: 'Aurora Veil' };
 // Abilities that change the hits of everyone on the field.
 const FIELD_ABILITIES = new Set(['fairyaura', 'darkaura', 'swordofruin', 'beadsofruin', 'tabletsofruin', 'vesselofruin']);
-export const STATUS = { brn: 'burn', par: 'paralysis', psn: 'poison', tox: 'toxic', slp: 'sleep', frz: 'freeze' };
-// Moves that end a screen on the other side, or the terrain.
-export const BREAKS_SCREENS = new Set(['brickbreak', 'psychicfangs', 'ragingbull', 'defog']);
-const ENDS_TERRAIN = new Set(['icespinner', 'steelroller', 'defog']);
 // What lets a move go through the target's ability, and what makes an ability another one during the battle.
 export const BREAKS_ABILITIES = ['moldbreaker', 'teravolt', 'turboblaze'];
 const CHANGES_ABILITY = new Set(['skillswap', 'entrainment', 'worryseed', 'gastroacid', 'simplebeam', 'roleplay', 'doodle', 'coreenforcer']);
@@ -38,79 +33,12 @@ export const TAKES_ANOTHER = ['trace', 'receiver', 'powerofalchemy', 'imposter']
 const BENDS_ORDER = new Set(['afteryou', 'quash']);
 // Your moves after which a berry that was not eaten says nothing: they stop the healing, or eat or burn the berry.
 const STOPS_BERRY = new Set(['psychicnoise', 'healblock', 'bugbite', 'pluck', 'incinerate', 'embargo']);
-// What sets a weather or a terrain as its holder comes in.
-const SETS_ON_ENTRY = { rain: ['drizzle'], sun: ['drought', 'orichalcumpulse'], sand: ['sandstream'], snow: ['snowwarning'], grassy: ['grassysurge'], electric: ['electricsurge', 'hadronengine'], psychic: ['psychicsurge'], misty: ['mistysurge'] };
-export const NO_STAGES = { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
-const SIDES = ['you', 'opp'];
-
-export const slotKey = (side, slot) => `${side}.${slot}`;
-const sideOf = (slot) => slot.split('.')[0];
 
 // ---------- the end of a turn ----------
 
-// What the end of a turn does to HP. The amounts and who is exempt were compared with Pokémon Showdown's Champions
-// rules (smogon/pokemon-showdown, data/mods/champions over the base data, read 2026-12-29): they are the main games'
-// except Salt Cure, and Black Sludge and Safety Goggles are not in the game, so they have no row. Showdown is other
-// players' reading of the game, not the game. share: of the Pokémon's full HP, + healed, - lost.
-// cause: how the turn log names an HP change of it. on(battle, mon): true where the state says it happens, 'maybe'
-// where that hangs on something the log does not show (an item nobody showed, an ability), false where it cannot.
-// confirmed: a Champions recording showed this amount. No row is confirmed yet, so nothing is concluded from the
-// table: it names what fits, and the report counts how often what was read agrees with it.
-const typed = (mon, ...types) => (mon.entry?.types ?? []).some((t) => types.includes(t));
-const holds = (mon, name) => (mon.item === null ? 'maybe' : normalizeId(mon.item) === normalizeId(name));
-const has = (battle, mon, ...ids) => (mon.ability ? ids.includes(mon.ability) : battle.canHave(mon.side, mon.species, ids) ? 'maybe' : false);
-const both = (a, b) => (a === false || b === false ? false : a === true && b === true ? true : 'maybe');
-const not = (x) => (x === 'maybe' ? 'maybe' : !x);
-// A weather, a terrain or a status is sure at the end of a turn where the choose screens before and after both have
-// it; on one of them only (or set during the turn), it may have begun or ended before the turn's end.
-const lasts = (mon, what, ...values) => (values.includes(mon.before[what]) && values.includes(mon.after[what]) ? true : [mon.before[what], mon.after[what], mon.during[what]].some((v) => values.includes(v)) ? 'maybe' : false);
-// detail: what the turn log names on a change of this row ({ item } | { status } | { weather }): a change that names
-// another is not this row's.
-export const END_OF_TURN = [
-  { id: 'sandstorm', cause: 'weather', detail: { weather: 'sand' }, share: -1 / 16, confirmed: false, on: (b, mon) => both(both(lasts(mon, 'weather', 'sand'), !typed(mon, 'Rock', 'Ground', 'Steel')), not(has(b, mon, 'sandveil', 'sandrush', 'sandforce', 'overcoat', 'magicguard'))) },
-  { id: 'grassy-terrain', cause: 'terrain', share: 1 / 16, confirmed: false, on: (b, mon) => both(both(lasts(mon, 'terrain', 'grassy'), !typed(mon, 'Flying')), both(not(has(b, mon, 'levitate')), not(holds(mon, 'Air Balloon')))) },
-  { id: 'leftovers', cause: 'item', detail: { item: 'Leftovers' }, share: 1 / 16, confirmed: false, on: (b, mon) => holds(mon, 'Leftovers') },
-  { id: 'burn', cause: 'status', detail: { status: 'brn' }, share: -1 / 16, confirmed: false, on: (b, mon) => both(lasts(mon, 'status', 'brn'), not(has(b, mon, 'magicguard'))) },
-  { id: 'poison', cause: 'status', detail: { status: 'psn' }, share: -1 / 8, confirmed: false, on: (b, mon) => both(lasts(mon, 'status', 'psn'), not(has(b, mon, 'magicguard', 'poisonheal'))) },
-  { id: 'poison-heal', cause: 'ability', share: 1 / 8, confirmed: false, on: (b, mon) => both(lasts(mon, 'status', 'psn', 'tox'), has(b, mon, 'poisonheal')) },
-  // Badly poisoned: 1/16 more each turn it stays in. The log does not count those turns, so any step up to 15/16 fits.
-  { id: 'toxic', cause: 'status', detail: { status: 'tox' }, share: -1 / 16, steps: 15, confirmed: false, on: (b, mon) => both(lasts(mon, 'status', 'tox'), not(has(b, mon, 'magicguard', 'poisonheal'))) },
-  { id: 'leech-seed', cause: 'leech-seed', share: -1 / 8, confirmed: false, on: (b, mon) => (b.seeded && !typed(mon, 'Grass') ? 'maybe' : false) },
-  { id: 'leech-seed-heals', cause: 'leech-seed', share: 1 / 8, loose: true, confirmed: false, on: (b) => (b.seeded ? 'maybe' : false) },
-  // Half of the main games' amount: Showdown's Champions rules have 1/16, and 1/8 for a Water or Steel type.
-  { id: 'salt-cure', cause: 'salt-cure', share: -1 / 16, confirmed: false, on: (b, mon) => (b.used.has('saltcure') ? both('maybe', !typed(mon, 'Water', 'Steel')) : false) },
-  { id: 'salt-cure-water-steel', cause: 'salt-cure', share: -1 / 8, confirmed: false, on: (b, mon) => (b.used.has('saltcure') ? both('maybe', typed(mon, 'Water', 'Steel')) : false) },
-  { id: 'curse', cause: 'curse', share: -1 / 4, confirmed: false, on: (b) => (b.used.has('curse') ? 'maybe' : false) },
-  { id: 'bound', cause: 'bound', share: -1 / 8, confirmed: false, on: (b) => (b.used.has('bind') ? 'maybe' : false) },
-  { id: 'aqua-ring', cause: 'heal', share: 1 / 16, confirmed: false, on: (b) => (b.used.has('aquaring') ? 'maybe' : false) },
-  { id: 'ingrain', cause: 'heal', share: 1 / 16, confirmed: false, on: (b) => (b.used.has('ingrain') ? 'maybe' : false) },
-  { id: 'rain-dish', cause: 'ability', share: 1 / 16, confirmed: false, on: (b, mon) => both(lasts(mon, 'weather', 'rain'), has(b, mon, 'raindish')) },
-  { id: 'ice-body', cause: 'ability', share: 1 / 16, confirmed: false, on: (b, mon) => both(lasts(mon, 'weather', 'snow'), has(b, mon, 'icebody')) },
-  { id: 'dry-skin-rain', cause: 'ability', share: 1 / 8, confirmed: false, on: (b, mon) => both(lasts(mon, 'weather', 'rain'), has(b, mon, 'dryskin')) },
-  { id: 'dry-skin-sun', cause: 'ability', share: -1 / 8, confirmed: false, on: (b, mon) => both(lasts(mon, 'weather', 'sun'), has(b, mon, 'dryskin', 'solarpower')) },
-];
+// What the end of a turn does to HP, and whether a change has the size of one of its rows: END_OF_TURN and sizeFits
+// of the game model (game-state.mjs).
 const BINDS = new Set(['bind', 'wrap', 'firespin', 'whirlpool', 'sandtomb', 'clamp', 'infestation', 'magmastorm', 'snaptrap', 'thundercage']);
-// A Sitrus Berry is no end-of-turn effect, but it is the other change that comes with a text of its own.
-const SITRUS = { id: 'sitrus-berry', cause: 'item', detail: { item: 'Sitrus Berry' }, share: 1 / 4 };
-// Whether a change the log names (its cause, and with it an item, a status or a weather) can be this row's.
-const namedAs = (row, e) => (e.cause ?? 'unknown') === 'unknown' || (e.cause === row.cause && Object.entries(row.detail ?? {}).every(([k, v]) => e[k] == null || normalizeId(e[k]) === normalizeId(v)));
-
-// Whether an HP change (from, to; max: the full HP, 100 for a percent) has the size of a row. A change that ends at
-// full HP or at none may be smaller than the row says. In HP the game rounds the share down. A percent is the
-// difference of two whole numbers, each up to one off, of a share that was rounded down in HP first: up to 2 under
-// the share and 1 over it (a sixteenth reads as 5, 6 or 7, an eighth as 11, 12 or 13).
-export function sizeFits(row, { from, to }, max, unit) {
-  const change = to - from;
-  if (!change || Math.sign(change) !== Math.sign(row.share)) return false;
-  if (row.loose) return true;
-  const capped = to >= max || to <= 0, by = Math.abs(change);
-  for (let n = 1; n <= (row.steps ?? 1); n++) {
-    const size = Math.abs(row.share) * n * max;
-    const fits = unit === 'hp' ? by === Math.max(1, Math.floor(size)) : by >= size - 2 && by <= size + 1;
-    if (fits || (capped && by < size)) return true;
-  }
-  return false;
-}
 
 // ---------- the loop ----------
 
@@ -118,10 +46,12 @@ export function sizeFits(row, { from, to }, max, unit) {
 // sheetAbility(side, entry): the ability a team sheet shows, setAbility(side, species): the ability of a Pokémon whose
 // whole set is given (undefined where it is not), fullHp(species): your Pokémon's full HP as the game showed it,
 // oppPreview: the names on the opponent's team preview, joint: neither side's sets are known (a broadcast) }.
-export class Battle {
+// The state of the battle itself (who stands where, who fainted, stages, statuses, HP, the field, who moved) is the
+// game model's (game-state.mjs); what is added here is what only a review follows.
+export class Battle extends GameState {
   constructor(events, know) {
+    super(know);
     this.events = events;
-    this.know = know;
     this.first = events.findIndex((e) => e.type === 'match');
     // The Mega form each Pokémon takes in this log ("side:id" -> its entry): before and after it is one Pokémon.
     this.megaOf = new Map();
@@ -146,13 +76,12 @@ export class Battle {
     }
     this.disguises = new Map(); // side -> whether a Zoroark is known on its team
     this.history = new History(); // what earlier moves left on each Pokémon and on this turn (review-history.mjs)
-    this.game = -1;
     this.at = 0; // the line of the event being read
     this.nextField = null; // the field the next choose screen shows: whether a Tailwind or Trick Room of this turn took hold
     this.coming = new Map(); // "side:id" -> a status the next choose screen shows and this one did not: taken some time this turn
     this.turns = []; // every turn that was closed against the choose screen after it
     this.closing = false;
-    this.#newGame();
+    this.#reviewBegins();
   }
 
   // ----- names -----
@@ -162,8 +91,9 @@ export class Battle {
     const entry = this.know.entryOf(species);
     return this.know.entryOf(entry?.baseSpecies)?.id ?? entry?.id;
   }
-  ref(side, species) { return `${side}:${this.baseId(species)}`; }
-  // The name of the form a Pokémon has on the field now, for the name a line gives it.
+  known(species) { return Boolean(this.know.entryOf(species)); }
+  // The name of the form a Pokémon has on the field now, for the name a line gives it. The loop has the whole log, so
+  // it also knows a Mega form named in a line before the Mega Evolution (the game model alone names it from that line on).
   nameNow(side, species) {
     const id = this.ref(side, species), mega = this.megaOf.get(id);
     if (!mega || !this.megaRead.has(`${this.game}|${id}`)) return species;
@@ -177,19 +107,11 @@ export class Battle {
 
   // ----- the state -----
 
-  #newGame() {
-    this.game += 1;
-    this.turn = 0;
-    this.field = {};
-    this.active = new Map(); // "side.slot" -> the species there
-    this.stages = new Map(); // "side:id" -> its stat stages
+  // What the review follows in a game, beside the game model's own state (startGame).
+  #reviewBegins() {
     this.consumed = new Set(); // "side:id" of each Pokémon whose item is used up or knocked off
     this.hitsReceived = new Map();
-    this.hpShare = new Map(); // "side:id" -> percent of its HP, as last read
-    this.statuses = new Map(); // "side:id" -> the engine's word for its status
     this.fieldAbility = new Map(); // "side:id" -> its ability, where a line showed it
-    this.fainted = new Set(); // "side:id" of each Pokémon that fainted this game
-    this.evolved = new Set(); // "side:id" of each Pokémon that has Mega Evolved in this game, where the log has that line
     this.picked = new Map(); // "side:id" of a Pokémon on the field -> the move it picked since it came in
     this.itemUnknown = new Set(); // "side:id" of each Pokémon whose item may not be the one it came with
     this.itemMoved = new Set(); // the same, without those whose item was only aimed at: a hit that was blocked, a Mega Stone
@@ -209,10 +131,7 @@ export class Battle {
     this.roomed = false; // a Magic Room or an Embargo was used this game, by either side: items may be doing nothing
     this.noBerry = false; // a Heal Block or a Psychic Noise was used this game: a berry may not have been eaten
     // of the turn:
-    this.moves = []; // the first move of each Pokémon this turn, in order
-    this.turnMoves = []; // every move this turn
     this.megas = []; // each Mega Evolution this turn, in order
-    this.lastMove = null;
     this.helped = new Set(); // "side:id" of each Pokémon given a Helping Hand this turn
     this.called = new Set(); // "side:id" of each Pokémon that used a move this turn which uses another one
     this.enduring = new Set(); // "side:id" of each Pokémon that used Endure this turn
@@ -227,12 +146,9 @@ export class Battle {
     this.history.clear();
   }
 
-  // How many of a side have fainted so far.
-  fallen(side) { return [...this.fainted].filter((id) => id.startsWith(`${side}:`)).length; }
-
   // Everything a move meets: what changes during its turn, also by the move itself, must not reach back to it.
   snapshot() {
-    return { field: this.field, stages: new Map(this.stages), consumed: new Set(this.consumed), statuses: new Map(this.statuses), hp: new Map(this.hpShare), helped: new Set(this.helped), past: this.history.snapshot(), active: new Map(this.active), itemMoved: new Set(this.itemMoved) };
+    return { field: this.field, stages: new Map(this.stages), consumed: new Set(this.consumed), statuses: new Map([...this.statuses].map(([id, status]) => [id, STATUS[status]])), hp: new Map(this.hpShare), helped: new Set(this.helped), past: this.history.snapshot(), active: new Map(this.active), itemMoved: new Set(this.itemMoved) };
   }
 
   // A set as the engine needs it, for a Pokémon as it stood on a board.
@@ -317,7 +233,7 @@ export class Battle {
       this.at = index;
       const e = this.#asSeen(logged);
       // The next game of the same match: the sets are the same, everything else starts over.
-      if (e.type === 'match' && index > this.first) { this.#newGame(); continue; }
+      if (e.type === 'match' && index > this.first) { this.startGame(); this.#reviewBegins(); continue; }
       if (['turn', 'switch', 'move'].includes(e.type)) this.#settleItems();
       if (e.type === 'turn') this.#chooseScreen(e, index, rules);
       else if (e.type === 'switch') this.#switch(e);
@@ -377,31 +293,19 @@ export class Battle {
     this.#turnsLeft(e, rules);
     // The leads come in as the game starts; a later choose screen brings nobody in.
     this.entered = this.turn === 0 ? SIDES.flatMap((side) => Object.values(e.active?.[side] ?? {}).map((a) => [side, a.species])) : [];
-    this.turn = e.n;
-    this.field = e.field ?? {};
     const next = this.events.slice(index + 1).find((x) => x.type === 'turn' || x.type === 'match' || x.type === 'end');
     this.nextField = next?.field ?? null;
     this.coming = new Map(SIDES.flatMap((side) => Object.values(next?.active?.[side] ?? {}).filter((a) => STATUS[a?.status]).map((a) => [this.ref(side, a.species), STATUS[a.status]])));
-    this.moves = [];
     this.abilityOdd = false;
-    this.turnMoves = [];
     this.megas = [];
-    this.lastMove = null;
-    this.active.clear();
-    for (const side of SIDES) {
-      for (const [slot, a] of Object.entries(e.active?.[side] ?? {})) {
-        const id = this.ref(side, a.species);
-        this.active.set(slotKey(side, slot), this.nameNow(side, a.species));
-        const share = a.hp?.pct ?? (a.hp?.max ? a.hp.cur / a.hp.max * 100 : null);
-        // It has less HP than was read last, so the hit may have landed.
-        if (this.aimed.has(id) && !(share >= (this.hpShare.get(id) ?? 101))) this.itemMoved.add(id);
-        if (share != null) this.hpShare.set(id, share);
-        if (STATUS[a.status]) this.statuses.set(id, STATUS[a.status]); else this.statuses.delete(id);
+    this.seeTurn(e, {
+      // It has less HP than was read last, so the hit may have landed.
+      before: (side, a, id, share) => { if (this.aimed.has(id) && !(share >= (this.hpShare.get(id) ?? 101))) this.itemMoved.add(id); },
+      after: (side, a, id) => {
         if (this.coming.get(id) === STATUS[a.status]) this.coming.delete(id);
-        this.fainted.delete(id);
         if (side === 'opp' && a.status && plain && clean.has(id)) rules.status?.(a);
-      }
-    }
+      },
+    });
     this.stayed = new Set(Object.values(e.active?.opp ?? {}).filter((a) => a && !a.status).map((a) => this.ref('opp', a.species)));
     this.broke = Object.values(e.active?.you ?? {}).some((a) => a && this.#breaks(a.species));
     this.aimed.clear();
@@ -421,18 +325,14 @@ export class Battle {
     this.cameIn.push([e.side, e.in]);
     this.abilityUnknown.delete(id);
     this.entered.push([e.side, e.in]);
-    this.active.set(slotKey(e.side, e.slot), e.in);
-    this.stages.delete(id);
+    this.comeIn(e);
     this.picked.delete(id);
     this.history.comesIn(id, this.fallen(e.side));
     this.#comesIn(e.side, e.in);
   }
 
   // What its ability sets as it comes in.
-  #comesIn(side, species) {
-    const sets = ABILITY_FIELD[this.abilityOn(side, species)];
-    if (sets) this.field = { ...this.field, ...sets };
-  }
+  #comesIn(side, species) { this.abilitySetsField(this.abilityOn(side, species)); }
 
   #mega(e, rules) {
     // Those that Mega Evolve in one turn do so before any move, the faster first: each with the board it met, under
@@ -445,8 +345,7 @@ export class Battle {
     const m = { ...e, at: this.at, pre, board: this.snapshot(), late: this.turnMoves.length > 0, shifted };
     if (this.turn > 0 && !this.replayed) for (const earlier of this.megas) rules.megaOrder?.(earlier, m);
     this.megas.push(m);
-    this.active.set(slotKey(e.side, e.slot), e.form);
-    this.evolved.add(this.ref(e.side, e.form));
+    this.megaEvolve(e);
     this.history.megaEvolves(this.ref(e.side, e.form));
     this.entered.push([e.side, e.form]);
     this.#comesIn(e.side, e.form);
@@ -454,17 +353,14 @@ export class Battle {
 
   #faint(e) {
     const id = this.ref(e.side, e.species);
-    this.active.delete(slotKey(e.side, e.slot));
-    this.fainted.add(id);
+    this.faint(e);
     this.abilityUnknown.delete(id);
     this.history.leaves(id);
   }
 
   #stat(e, rules) {
     const id = this.ref(e.side, e.species);
-    const s = { ...(this.stages.get(id) ?? NO_STAGES) };
-    for (const [k, v] of Object.entries(e.stages ?? {})) s[k] = Math.max(-6, Math.min(6, (s[k] ?? 0) + v));
-    this.stages.set(id, s);
+    this.statChange(e);
     this.history.statChanged(id, e.stages);
     if (!this.replayed) rules.statChanged?.(e);
   }
@@ -515,7 +411,7 @@ export class Battle {
       const unchecked = this.#lands(m, e);
       rules.hit?.(m, e, unchecked);
     }
-    this.#setHp(e);
+    this.hpRead(e);
   }
 
   // A hit of the other side's move lands. Answers why its size says nothing ('ko-unread', 'endured'), '' where it can
@@ -536,22 +432,11 @@ export class Battle {
     return '';
   }
 
-  #setHp(e) {
-    if (e.to == null) { this.hpShare.set(this.ref(e.side, e.species), null); return; }
-    const max = e.unit === 'hp' ? this.know.fullHp(e.species) : 100;
-    if (max) this.hpShare.set(this.ref(e.side, e.species), e.to / max * 100);
-  }
-
   #move(e, rules) {
     const move = this.know.moveOf(e.move), id = this.ref(e.side, e.species);
     const m = { ...e, at: this.at, moveEntry: move, priority: move?.priority ?? 0, board: this.snapshot(), hitsReceived: this.hitsReceived.get(id) ?? 0, fallen: this.fallen(e.side) };
-    this.lastMove = m;
-    this.turnMoves.push(m);
     // A second move in one turn (Instruct, Dancer) says nothing of the order.
-    if (this.turn > 0 && !this.moves.some((x) => x.side === m.side && x.species === m.species)) {
-      for (const earlier of this.moves) rules.order?.(earlier, m);
-      this.moves.push(m);
-    }
+    this.moved(m, (moves) => { for (const earlier of moves) rules.order?.(earlier, m); });
     this.entered = [];
     this.record?.moves.push(m);
     this.ended = [];
@@ -572,7 +457,7 @@ export class Battle {
     }
     if (!move) return;
     if (move.id === 'instruct') for (const slot of m.targets?.length ? m.targets : this.active.keys()) this.called.add(this.ref(sideOf(slot), this.active.get(slot)));
-    if (move.id === 'revivalblessing') for (const x of this.fainted) if (x.startsWith(`${m.side}:`)) this.fainted.delete(x);
+    if (move.id === 'revivalblessing') this.revive(m.side);
     if (move.id === 'endure') this.enduring.add(id);
     if (m.side === 'opp' || this.know.joint) this.#picks(m, move, rules);
     if (CHANGES_OWN_ITEM.has(move.id)) {
@@ -603,18 +488,9 @@ export class Battle {
     rules.picks?.(m, move, before);
   }
 
-  // A Tailwind, a Trick Room or a screen counts from the move on when the next choose screen has it (or there is none).
+  // What the move does to the field (the game model), and a Helping Hand to its user's partner.
   #changesField(m, move) {
-    const next = this.nextField, holdsNext = (test) => !next || test(next);
-    const other = m.side === 'you' ? 'opp' : 'you';
-    let f = this.field;
-    if (BREAKS_SCREENS.has(move.id)) f = { ...f, screens: { ...f.screens, [other]: (f.screens?.[other] ?? []).filter((x) => next?.screens?.[other]?.includes(x)) } };
-    if (ENDS_TERRAIN.has(move.id) && next?.terrain !== f.terrain) f = { ...f, terrain: '' };
-    if (MOVE_FIELD[move.id]) f = { ...f, ...MOVE_FIELD[move.id] };
-    if (move.id === 'tailwind' && holdsNext((x) => x.tailwind?.[m.side])) f = { ...f, tailwind: { ...f.tailwind, [m.side]: true } };
-    if (move.id === 'trickroom' && holdsNext((x) => Boolean(x.trickRoom) !== Boolean(f.trickRoom))) f = { ...f, trickRoom: !f.trickRoom };
-    if (SCREEN_MOVES[move.id] && holdsNext((x) => x.screens?.[m.side]?.includes(SCREEN_MOVES[move.id]))) f = { ...f, screens: { ...f.screens, [m.side]: [...f.screens?.[m.side] ?? [], SCREEN_MOVES[move.id]] } };
-    this.field = f;
+    this.moveSetsField(m, move);
     if (move.id === 'helpinghand') for (const [slot, species] of this.active) if (slot.startsWith(`${m.side}.`) && slot !== slotKey(m.side, m.slot)) this.helped.add(this.ref(m.side, species));
   }
 
@@ -625,6 +501,7 @@ export class Battle {
   // ability sets later is not counted: it may have come in at the start of a turn or at its end, and the count
   // differs by one.
   #fieldLine(e) {
+    this.tell(e);
     if (!['weather', 'terrain', 'screen'].includes(e.what)) return;
     const k = e.what === 'screen' ? `screen|${e.value}|${e.side}` : e.what;
     const rec = this.lasting.get(k);

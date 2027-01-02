@@ -686,3 +686,29 @@ The owner, with a picture of Your team: "Pokemon sprite & item icon"; with one o
 - **Your team**: each card has the Pokémon's sprite at its left and the item's picture before the item's name. Of two sketches he chose this one over the item at the card's right edge, as Their sets has it.
 - **Item pictures** were cut from Showdown's sheet, 24 px each and drawn at 24 and 32 px on screens with twice the pixels. They are now at least 160 px. No single collection found has all 178 items of the catalog at that size in one style, so two are used, `tmwork1/poke-sprites` and, for the newest Mega Stones and two more items, `PokeAPI/sprites`. The browser loads them from GitHub at a fixed commit, as it loads the sprites from Showdown; none is in this repository. An item that is in neither shows its first letter, and a test names any the catalog gains.
 - The Pokémon's sprites stay Showdown's.
+
+## The parser is rebuilt without rules for single scenarios, step by step (2027-01-02)
+
+The owner, when a missed-move line would have needed one more rule for one observed case: "I'd rather prevent writing rules for specific scenario. The reader already do lots of this. Review the reader, find a way to get rid of all of them." After the review of the reader and parser (about 175 such rules were listed): "Close 90, start building step by step."
+
+The five steps:
+
+1. **One game model.** The parser takes its game state from the same code as the review's loop. No change in output.
+2. **An evidence layer** of sightings replaces sentence building.
+3. **A per-turn solver** picks the legal sequence of events that best explains a turn's evidence; the attribution rules go.
+4. **Places and unread messages** come out of that solver.
+5. **HP over time** comes out of it too.
+
+Step 1 is built: `game-state.mjs` (`docs/design.md`, "One game model"). `Battle` in `battle-loop.mjs` extends it, and `parse.mjs` reads who stands where, stat stages, statuses, Mega forms, the field the messages told, target kinds, the tables of what sets a weather or terrain and the sizes of fixed HP changes from it.
+
+- **It changes no output**: every turn log of the fixtures and of 14 saved readings (31 games) is byte for byte the same, and so is every review of them.
+- **No scenario rule was removed or changed**; they read their state from another place.
+- **Differences between the parser's state and the loop's were kept, not settled**: they are listed in `docs/design.md`. Each one that is settled later changes output and is the owner's call.
+- **Not moved**: the faint counts, the last move, HP during a turn and the names met so far, each for the reason in that list.
+
+Step 2 is built (2027-01-02): `sightings.mjs` (`docs/design.md`, "Sightings") groups the reads of the message box and of the pop-up boxes into sightings, knowing nothing of the game, with one rule and two numbers.
+
+- **It changes no output**: the fixtures and the 14 saved readings (31 games) give the same turn logs and sentence lists, byte for byte; a review is made from the turn log alone.
+- **Gone from the parser**: the pop-up grouping of its own (`showings`' 2.5 s and 20 %), and the 1 s window of the start-lost rule, which asks the sighting instead.
+- **Kept until step 3, reading from sightings**: scroll carry, stray mark, start lost, the 2.5 s merge of equal sentences, unfinished tails and the vote. Scroll carry, stray mark and the merge were tried on the sighting alone, and so was leaving out every tail of a heavier candidate: each changed a line somewhere, some for the better. None of those changes was taken, since this step is to change nothing.
+- **Not done**: HP plates and choose screens as sightings.
