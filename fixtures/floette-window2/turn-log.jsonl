@@ -222,6 +222,6 @@
 {"t":1496.75,"src":"ocr","raw":"Sneasler used Dire Claw!","type":"move","conf":"likely","side":"you","slot":null,"species":"Sneasler","move":"Dire Claw","targets":[]}
 {"t":1502.5,"src":"ocr","raw":"Sneasler used Dire Claw!","type":"move","conf":"likely","side":"you","slot":null,"species":"Sneasler","move":"Dire Claw","targets":[]}
 {"t":1507.75,"src":"ocr","raw":"• Liam sent out Glimmora the Great Friend!","type":"switch","conf":"sure","side":"opp","slot":"left","out":"Whimsicott","in":"Glimmora"}
-{"t":1509.5,"src":"ocr","raw":"Rillaboom used High Horsepower!","type":"move","conf":"likely","side":"you","slot":null,"species":"Rillaboom","move":"High Horsepower","targets":[]}
+{"t":1509.25,"src":"ocr","raw":"Rillaboom used High Horsepower!","type":"move","conf":"likely","side":"you","slot":null,"species":"Rillaboom","move":"High Horsepower","targets":[]}
 {"t":1515.75,"src":"ocr","raw":"Rillaboom used Grassy Glide!","type":"move","conf":"likely","side":"you","slot":null,"species":"Rillaboom","move":"Grassy Glide","targets":[]}
 {"t":1520.25,"src":"ocr","raw":"Incineroar used Flare Blitz!","type":"move","conf":"likely","side":"you","slot":null,"species":"Incineroar","move":"Flare Blitz","targets":[]}
