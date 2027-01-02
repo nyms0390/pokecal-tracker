@@ -322,3 +322,32 @@ test('the leads stand on the field before turn 1 is read, and keep the HP of its
   assert.deepEqual(read.steps[2].state.active.you.left.hp, { cur: 145, max: 145 });
   assert.deepEqual(read.steps.at(-1).state.bench, { you: [], opp: [] });
 });
+
+test('a Pokémon that could not move and a roll the game showed are steps with words, in both languages', async () => {
+  const { setLocale } = await import('../ui/i18n.mjs');
+  const { stepRows } = await import('../ui/replay-text.mjs');
+  const turn = { type: 'turn', n: 1, active: { you: { left: { species: 'Grapploct', hp: { cur: 100, max: 100 } }, right: { species: 'Malamar', hp: { cur: 100, max: 100 } } }, opp: { left: { species: 'Rillaboom', hp: { pct: 100 } }, right: { species: 'Arcanine', hp: { pct: 100 } } } } };
+  const on = { side: 'you', slot: 'left', species: 'Grapploct' };
+  const events = [turn,
+    { type: 'move', side: 'opp', slot: 'left', species: 'Rillaboom', move: 'Fake Out', targets: ['you.left'] },
+    { type: 'cant', ...on, reason: 'flinch' }, { type: 'cant', ...on, reason: 'par' }, { type: 'cant', ...on, reason: 'slp' }, { type: 'cant', ...on, reason: 'frz' },
+    { type: 'roll', ...on, what: 'confusion' }, { type: 'roll', ...on, what: 'hits', n: 3 }, { type: 'roll', ...on, what: 'item', item: 'Quick Claw' },
+    { type: 'roll', ...on, what: 'protect' }, { type: 'roll', ...on, what: 'protect', failed: true }];
+  const replay = buildReplay(events, { type: 'match' });
+  assert.equal(replay.steps.length, events.length, 'every line is a step');
+  const texts = () => replay.steps.slice(2).map((s) => stepText(s));
+  try {
+    assert.deepEqual(texts(), ['Grapploct flinched', "Grapploct is paralysed and can't move", 'Grapploct is fast asleep', 'Grapploct is frozen solid',
+      'Grapploct is confused', 'Grapploct hit 3 times', "Grapploct's Quick Claw worked", 'Grapploct protected itself', 'Grapploct failed to protect itself']);
+    const rows = stepRows(replay.steps).slice(2);
+    assert.deepEqual(rows.map((r) => [r.who, r.text]), [['Grapploct', 'flinched'], ['Grapploct', "is paralysed and can't move"], ['Grapploct', 'is fast asleep'], ['Grapploct', 'is frozen solid'],
+      ['Grapploct', 'is confused'], ['Grapploct', 'hit 3 times'], ['Grapploct', 'Quick Claw worked'], ['Grapploct', 'protected itself'], ['Grapploct', 'failed to protect itself']]);
+    // Not moving is that Pokémon's own turn, not a result of the move before it.
+    assert.deepEqual(rows.slice(0, 5).map((r) => [r.kind, r.under]), Array(5).fill(['action', false]));
+    assert.deepEqual(replay.steps[2].focus.targets, ['you.left'], 'the step points at the Pokémon');
+    setLocale('zh-TW');
+    assert.deepEqual(texts(), ['Grapploct畏縮了', 'Grapploct因麻痺而無法行動', 'Grapploct正在睡覺', 'Grapploct被凍住了',
+      'Grapploct正在混亂中', 'Grapploct擊中了 3 次', 'Grapploct的Quick Claw發動了', 'Grapploct守住了自己', 'Grapploct沒能守住自己']);
+    assert.ok(stepRows(replay.steps).slice(2).every((r) => /[\u4e00-\u9fff]/.test(r.text)), 'every row has Chinese words');
+  } finally { setLocale('en'); }
+});

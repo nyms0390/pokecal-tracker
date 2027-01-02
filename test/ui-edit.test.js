@@ -196,3 +196,17 @@ test('a game cut from another keeps the name of the video it came from', () => {
   const { events: out, at } = applyEdit(events, { op: 'split', index });
   assert.equal(out[at - 1].video, events[0].video);
 });
+
+test('a step for a Pokémon that could not move, or for a roll, can be corrected and added like the others', async () => {
+  const { FIELDS, STEP_NAME } = await import('../ui/log-edit.mjs');
+  const events = [{ type: 'match', schema: 1 }, { type: 'cant', t: 5, src: 'ocr', conf: 'sure', raw: 'x', side: 'you', slot: 'left', species: 'Grapploct', reason: 'par' },
+    { type: 'roll', t: 6, src: 'ocr', conf: 'sure', raw: 'y', side: 'opp', slot: 'right', species: 'Cloyster', what: 'hits', n: 3 }];
+  assert.ok(STEP_NAME.cant && STEP_NAME.roll && FIELDS.cant && FIELDS.roll);
+  const fixed = applyEdit(events, { op: 'update', index: 1, fields: { reason: 'flinch', side: 'opp' } }).events[1];
+  assert.deepEqual([fixed.reason, fixed.side, fixed.src, fixed.conf], ['flinch', 'opp', 'manual', 'sure']);
+  assert.equal(applyEdit(events, { op: 'update', index: 2, fields: { n: 5 } }).events[2].n, 5);
+  assert.throws(() => applyEdit(events, { op: 'update', index: 1, fields: { reason: 'bored' } }), EditError);
+  assert.throws(() => applyEdit(events, { op: 'update', index: 2, fields: { n: 0 } }), EditError);
+  const added = applyEdit(events, { op: 'insert', index: 1, event: { type: 'cant', side: 'you', slot: 'right', species: 'Malamar', reason: 'slp' } });
+  assert.deepEqual(added.events[added.at].reason, 'slp');
+});

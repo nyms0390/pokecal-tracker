@@ -4,7 +4,7 @@ import { namesAsked } from './language.js';
 import { getLocale, nameOf, onLocaleChange, t, tn } from './i18n.mjs';
 import { $, el, say, api } from './shared.js';
 import { gameRows } from './games-model.mjs';
-import { allTotals, battleOf, luckTone, teamTotals, withStats } from './totals-model.mjs';
+import { allTotals, battleOf, luckTone, LUCK_KINDS, teamTotals, withStats } from './totals-model.mjs';
 
 const NO_TEAM = 'none'; // ?team=none: the games whose team was not read
 const MODE = 'pokecal-tracker.totals-mode';
@@ -101,22 +101,34 @@ const opener = (href, label) => { const a = el('a', { className: 'go', href, inn
 const backButton = (href, label) => { const a = el('a', { className: 'button back', href, innerHTML: ICON.back, title: label }); a.setAttribute('aria-label', label); return a; };
 
 // The three luck columns, after a thin line, in grey: how often it happened for this Pokémon.
-const luckHeads = () => [[t('Crits'), 'num luck first'], [t('Missed'), 'num luck'], [t('Effects'), 'num luck', info(t('Effects'), t('Side effects of its moves that came, such as a lowered stat or a status, for moves whose chance is below 100%.'))]];
+const luckHeads = () => [[t('Crits'), 'num luck first'], [t('Missed'), 'num luck'], [t('Effects'), 'num luck', info(t('Effects'), t('Side effects of its moves that came, such as a lowered stat, a status or a flinch, for moves whose chance is below 100%, and a status its ability gave a Pokémon that touched it.'))]];
 const luckCells = (m) => [[count(m.crits), 'num luck first'], [count(m.missed), 'num luck'], [count(m.effects), 'num luck']];
 
-// Critical hits, missed moves and side effects, you against them, each with what was expected.
+// Critical hits, missed moves, side effects, turns lost and the other rolls, you against them, each with what was expected.
 function luckBar(luck, them) {
-  const side = (who, label, x, unit, moreIsLucky) => el('div', { className: `luck-side ${who}` },
+  // How many of the chances on this line stand on the plain figure because a set is not known: said in the note.
+  const over = (k) => ['you', 'opp'].reduce((n, who) => n + LUCK_KINDS.reduce((m, kind) => m + (luck[who][kind]?.[k] ?? 0), 0), 0);
+  const known = tn(over('unknown'), '{n} of these {of} chances was worked out without knowing an ability or an item that could change it.', '{n} of these {of} chances were worked out without knowing an ability or an item that could change them.', { of: over('of') });
+  const doubt = over('unknown') ? ` ${known}` : '';
+  const none = { n: 0, of: 0, expected: 0 };
+  const side = (who, label, x, unit, moreIsLucky, marked) => el('div', { className: `luck-side ${who}` },
     el('span', { className: 'who', textContent: label }),
     el('span', { className: 'got' }, el('b', { textContent: String(x.n) }), ` ${unit}`),
-    el('span', { className: `expected ${luckTone(x.n, x.expected, moreIsLucky)}`.trim(), textContent: t('{n} expected', { n: one(x.expected) }) }));
-  const group = (title, kind, unit, moreIsLucky = true) => el('div', { className: 'luck-group' }, el('h3', { textContent: title }),
-    side('you', t('You'), luck.you[kind], unit(luck.you[kind].of), moreIsLucky), side('them', them, luck.opp[kind], unit(luck.opp[kind].of), moreIsLucky));
+    el('span', { className: `expected ${luckTone(x.n, x.expected, moreIsLucky, marked)}`.trim(), textContent: t('{n} expected', { n: one(x.expected) }) }));
+  // `marked`: counted from lines only a newer log has, so none counted is not coloured.
+  const group = (title, kind, unit, moreIsLucky = true, marked = false) => {
+    const you = luck.you[kind] ?? none, opp = luck.opp[kind] ?? none;
+    return el('div', { className: 'luck-group' }, el('h3', { textContent: title }), side('you', t('You'), you, unit(you.of), moreIsLucky, marked), side('them', them, opp, unit(opp.of), moreIsLucky, marked));
+  };
+  const chances = (of) => tn(of, 'of {n} chance', 'of {n} chances');
+  const more = t('A flinch counts as a side effect of the move that caused it, and a status from a contact ability that is known (Static, Flame Body, Poison Point, Effect Spore, Poison Touch) as one of its side. Couldn’t move is how often a Pokémon lost its move to full paralysis (1 in 8), a second turn asleep (2 in 3), a freeze that held (3 in 4, on each of two turns) or hitting itself in confusion (33%): fewer is luckier. Other rolls are the hits of a move that hits two to five times (3.1 of 5 expected), a Quick Claw (1 in 5 each turn), a Focus Band (1 in 10) and a Protect straight after a Protect (1 in 3, then 1 in 9). Battles captured before this version do not carry the marks for flinches, Couldn’t move and Other rolls, and count none there.');
   return el('section', { className: 'card luck' },
-    el('div', { className: 'luck-title' }, el('strong', { textContent: t('Luck') }), info(t('Luck'), t('How often each happened, against how often the moves’ own chances say it should: a critical hit once in 24 hits, a miss by the move’s accuracy, a side effect by its chance. Abilities, items and weather are not counted. Green is luckier than expected by one or more, red unluckier.'))),
+    el('div', { className: 'luck-title' }, el('strong', { textContent: t('Luck') }), info(t('Luck'), `${t('How often each happened, against how often the game’s rules say it should at each move. A miss goes by the move’s accuracy with the accuracy and evasion stages, Gravity, the weather and the abilities and items that are known. A critical hit goes by its stage, once in 24 hits to begin with. A side effect goes by its chance, where it can come. Green is luckier than expected by one or more, red unluckier.')} ${more}${doubt}`)),
     group(t('Critical hits'), 'crits', (of) => tn(of, 'of {n} hit', 'of {n} hits')),
     group(t('Missed moves'), 'missed', (of) => tn(of, 'of {n} move', 'of {n} moves'), false),
-    group(t('Side effects triggered'), 'effects', (of) => tn(of, 'of {n} chance', 'of {n} chances')));
+    group(t('Side effects triggered'), 'effects', chances),
+    group(t('Couldn’t move'), 'cant', chances, false, true),
+    group(t('Other rolls'), 'other', chances, true, true));
 }
 const DAMAGE_NOTE = () => t('Added up over every Pokémon it hit, in % of that Pokémon’s own HP. Each of theirs has 100%, so one game can pass 100%.');
 

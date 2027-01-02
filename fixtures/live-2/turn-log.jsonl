@@ -45,6 +45,7 @@
 {"t":953.77,"src":"ocr","raw":"上吧！八爪武師！","type":"switch","conf":"likely","side":"you","slot":"left","out":null,"in":"Grapploct"}
 {"type":"turn","n":2,"t":958.52,"src":"ocr","conf":"likely","raw":" | you.left: 八川武師 179 7179 | you.right: 烏賊王 1917191 | opp.left: 壽擂金剛猩 100% | opp.left: 壽擂金刷猩 100% | opp.right: 風速狗 100%","field":{"terrain":"grassy","trickRoom":true,"trickRoomTurns":4},"active":{"you":{"left":{"species":"Grapploct","hp":{"cur":179,"max":179}},"right":{"species":"Malamar","hp":{"cur":191,"max":191},"mega":true}},"opp":{"left":{"species":"Rillaboom","hp":{"pct":100}},"right":{"species":"Arcanine-Hisui","hp":{"pct":100}}}}}
 {"t":977.77,"src":"ocr","raw":"對手的轟擂金剛猩使出了擊掌奇襲！","type":"move","conf":"sure","side":"opp","slot":"left","species":"Rillaboom","move":"Fake Out","targets":[]}
+{"t":981.27,"src":"ocr","raw":"八爪武師畏縮了，無法使出招式！","type":"cant","conf":"sure","side":"you","slot":"left","species":"Grapploct","reason":"flinch"}
 {"t":983.52,"src":"ocr","raw":"烏賊王使出了蠻力！","type":"move","conf":"sure","side":"you","slot":"right","species":"Malamar-Mega","move":"Superpower","targets":["opp.left"]}
 {"type":"hp","t":983.53,"src":"inferred","conf":"unsure","raw":"choose-screen diff after Superpower","side":"opp","slot":"left","species":"Rillaboom","from":100,"to":62,"unit":"pct","cause":"move"}
 {"t":988.77,"src":"ocr","raw":"烏賊王的攻擊、防禦提高了！","type":"stat","conf":"sure","side":"you","slot":"right","species":"Malamar-Mega","stages":{"atk":1,"def":1}}

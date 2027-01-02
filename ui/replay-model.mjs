@@ -254,7 +254,7 @@ export function buildReplay(events, match = null) {
       if (e.type === 'reveal' && e.ability === 'Illusion') r.shownAs = null;
       else if (e.type !== 'reveal') r.shownAs = disguisedName(e) === name ? e.shownAs : null;
     };
-    const slot = ['move', 'hp', 'faint', 'mega', 'stat'].includes(e.type) ? slotOf(e) : null;
+    const slot = ['move', 'hp', 'faint', 'mega', 'stat', 'cant', 'roll'].includes(e.type) ? slotOf(e) : null;
     const mon = slot ? at(e.side, slot) : null;
     const ref = slot ? `${e.side}.${slot}` : null;
 
@@ -312,6 +312,8 @@ export function buildReplay(events, match = null) {
         const s = slotHolding(e.side, e.species);
         if (s) focus = { ...focus, targets: [`${e.side}.${s}`] };
       }
+    } else if (e.type === 'cant' || e.type === 'roll') {
+      focus = { ...focus, targets: ref ? [ref] : [] };
     } else if (e.type === 'stat') {
       if (mon) for (const [k, v] of Object.entries(e.stages ?? {})) mon.stages[k] = Math.max(-6, Math.min(6, (mon.stages[k] ?? 0) + v));
       focus = { ...focus, targets: ref ? [ref] : [] };

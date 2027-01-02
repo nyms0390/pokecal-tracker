@@ -37,6 +37,7 @@
 {"t":312.51,"src":"ocr","raw":"訓練家派出了烈咬陸鯊！","type":"switch","conf":"likely","side":"opp","slot":"right","out":null,"in":"Garchomp"}
 {"type":"turn","n":3,"t":318.26,"src":"ocr","conf":"likely","raw":" | you.left: 紅蓮鎧騎 171/189 | you.left: 紅蓮鎧騎 1717189 | you.left: 紅蓮鎧騎 171,189 | you.right: 愛管待 1/177 | opp.left: 大扭拉 100% | opp.left: 大扭拉 100%* | opp.right: 烈咬陸鯊 100% | opp.right: 烈胶陸鯊 100%","field":{"terrain":"psychic"},"active":{"you":{"left":{"species":"Armarouge","hp":{"cur":171,"max":189}},"right":{"species":"Indeedee-F","hp":{"cur":1,"max":177}}},"opp":{"left":{"species":"Sneasler","hp":{"pct":100}},"right":{"species":"Garchomp","hp":{"pct":100}}}}}
 {"t":351.01,"src":"ocr","raw":"對手的大狃拉使出了守住！","type":"move","conf":"sure","side":"opp","slot":"left","species":"Sneasler","move":"Protect","targets":[]}
+{"t":354.26,"src":"ocr","raw":"對手的大狃拉擺出了防守的架勢","type":"roll","conf":"likely","side":"opp","slot":"left","species":"Sneasler","what":"protect"}
 {"t":356.26,"src":"ocr","raw":"愛管侍使出了看我嘛！","type":"move","conf":"sure","side":"you","slot":"right","species":"Indeedee-F","move":"Follow Me","targets":[]}
 {"t":362.01,"src":"ocr","raw":"對手的烈咬陸鯊使出了地震！","type":"move","conf":"sure","side":"opp","slot":"right","species":"Garchomp","move":"Earthquake","targets":["opp.left","you.left","you.right"]}
 {"t":371.01,"src":"ocr","raw":"對紅蓮鎧騎效果絕佳！","type":"hp","conf":"likely","side":"you","slot":"left","species":"Armarouge","from":171,"to":0,"unit":"hp","cause":"move","effect":"super"}

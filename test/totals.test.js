@@ -208,6 +208,10 @@ test('the server gives every game of every battle its numbers, with the chances 
   assert.deepEqual([opp.luck.effects.n, opp.luck.effects.of, opp.luck.crits.n], [1, 1, 3]);
   near(opp.luck.effects.expected, 0.3);
   near(opp.luck.missed.expected, 1 - 0.85 ** 2);
+  // The chances go by the board the game loop has at each move: your Basculegion moved with the accuracy that Muddy
+  // Water lowered (100 × 3/4), and its Last Respects into Sneasler's Protect was no move that could miss.
+  near(you.luck.missed.expected, 0.25);
+  assert.deepEqual([you.luck.missed.of, you.luck.crits.unknown, opp.luck.effects.unknown], [6, 0, 0]);
   // The rows of the list and the numbers go together.
   const games = withStats(gameRows(logs), totals);
   assert.equal(games.length, 4);

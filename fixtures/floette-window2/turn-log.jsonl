@@ -34,6 +34,7 @@
 {"t":196.25,"src":"ocr","raw":"The opposing Whimsicott used Moonblast!","type":"move","conf":"sure","side":"opp","slot":"left","species":"Whimsicott","move":"Moonblast","targets":["you.left"]}
 {"t":202.75,"src":"ocr","raw":"Floette fainted!","type":"hp","conf":"likely","side":"you","slot":"left","species":"Floette","from":9,"to":0,"unit":"pct","cause":"move"}
 {"t":202.75,"src":"ocr","raw":"Floette fainted!","type":"faint","conf":"sure","side":"you","slot":"left","species":"Floette"}
+{"t":206.5,"src":"ocr","raw":"The opposing Glimmora flinched and couldn't move!","type":"cant","conf":"sure","side":"opp","slot":"right","species":"Glimmora","reason":"flinch"}
 {"t":210.25,"src":"ocr","raw":"The opposing Glimmora had its HP restored:","type":"hp","conf":"likely","side":"opp","slot":"right","species":"Glimmora","from":null,"to":null,"unit":"pct","cause":"terrain"}
 {"t":213.75,"src":"ocr","raw":"Rillaboom had its HP restored.","type":"hp","conf":"sure","side":"you","slot":"right","species":"Rillaboom","from":87,"to":93,"unit":"pct","cause":"terrain"}
 {"t":215.5,"src":"ocr","raw":"Rillaboom was hurt by its poisoning!","type":"hp","conf":"sure","side":"you","slot":"right","species":"Rillaboom","from":93,"to":null,"unit":"pct","cause":"status","status":"psn"}

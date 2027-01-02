@@ -45,6 +45,11 @@ export const FIELDS = {
   mega: [side, slot, species, { key: 'form', label: 'Mega form', kind: 'species', required: true }],
   reveal: [side, species, { key: 'item', label: 'Item', kind: 'text' }, { key: 'ability', label: 'Ability', kind: 'text' }],
   stat: [side, slot, species, { key: 'stages', label: 'Stat changes', kind: 'stages' }],
+  cant: [side, slot, species, { key: 'reason', label: 'Reason', kind: 'choice', options: ['flinch', 'par', 'slp', 'frz'], required: true }],
+  roll: [side, slot, species, { key: 'what', label: 'What was rolled', kind: 'choice', options: ['confusion', 'hits', 'item', 'protect'], required: true },
+    { key: 'n', label: 'Hits', kind: 'number', min: 1, integer: true },
+    { key: 'item', label: 'Item', kind: 'text' },
+    { key: 'failed', label: 'Failed', kind: 'flag' }],
   field: [{ key: 'what', label: 'Condition', kind: 'choice', options: Object.keys(CONDITIONS), required: true },
     { key: 'value', label: 'Which one', kind: 'choice', options: Object.values(CONDITIONS).flatMap((x) => x ?? []) },
     { key: 'side', label: 'Side', kind: 'choice', options: SIDES },
@@ -52,7 +57,7 @@ export const FIELDS = {
   end: [{ key: 'winner', label: 'Winner', kind: 'choice', options: SIDES, nullable: true }, { key: 'forfeit', label: 'Forfeit', kind: 'flag' }, { key: 'draw', label: 'Draw', kind: 'flag' }],
 };
 export const STEP_TYPES = Object.keys(FIELDS);
-export const STEP_NAME = { lead: 'Lead sent out', turn: 'Choose screen', move: 'Move', hp: 'HP change', field: 'Weather or field', faint: 'Faint', switch: 'Switch', mega: 'Mega Evolution', reveal: 'Item or ability', stat: 'Stat change', end: 'Game end' };
+export const STEP_NAME = { lead: 'Lead sent out', turn: 'Choose screen', move: 'Move', hp: 'HP change', field: 'Weather or field', faint: 'Faint', switch: 'Switch', mega: 'Mega Evolution', reveal: 'Item or ability', stat: 'Stat change', cant: 'Could not move', roll: 'Roll of chance', end: 'Game end' };
 export { SIDES, SLOTS, REFS, STATS, STATUSES };
 
 const baseOf = (name) => String(name ?? '').trim().replace(/-Mega(-[XYZ])?$/, '');

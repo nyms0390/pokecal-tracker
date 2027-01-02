@@ -7,7 +7,8 @@ import { FIELDS, STEP_TYPES, STEP_NAME, SIDES, SLOTS, REFS, STATS, STATUSES } fr
 
 const OPTION_LABEL = { you: 'Yours', opp: 'Theirs', left: 'Left', right: 'Right', pct: '%', hp: 'Points', super: 'Super effective', resisted: 'Resisted', immune: 'No effect',
   trickRoom: 'Trick Room', gravity: 'Gravity', tailwind: 'Tailwind', screen: 'Screen', rain: 'Rain', sun: 'Harsh sunlight', sand: 'Sandstorm', snow: 'Snow', grassy: 'Grassy Terrain', electric: 'Electric Terrain', psychic: 'Psychic Terrain', misty: 'Misty Terrain', Reflect: 'Reflect', 'Light Screen': 'Light Screen', 'Aurora Veil': 'Aurora Veil',
-  move: 'Move', weather: 'Weather', terrain: 'Terrain', item: 'Item', ability: 'Ability', status: 'Status', hazard: 'Hazard', recoil: 'Recoil', heal: 'Healing', confusion: 'Confusion', 'leech-seed': 'Leech Seed', bound: 'Binding', curse: 'Curse' };
+  move: 'Move', weather: 'Weather', terrain: 'Terrain', item: 'Item', ability: 'Ability', status: 'Status', hazard: 'Hazard', recoil: 'Recoil', heal: 'Healing', confusion: 'Confusion', 'leech-seed': 'Leech Seed', bound: 'Binding', curse: 'Curse',
+  flinch: 'Flinched', par: 'Paralysed', slp: 'Asleep', frz: 'Frozen', hits: 'Hit count', protect: 'Protect after a Protect' };
 const STAT_LABEL = { atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe', accuracy: 'Acc', evasion: 'Eva' };
 const STATUS_LABEL = { slp: 'Asleep', brn: 'Burned', par: 'Paralysed', frz: 'Frozen', psn: 'Poisoned', tox: 'Badly poisoned' };
 const PLACE = { 'you.left': 'Your left', 'you.right': 'Your right', 'opp.left': 'Their left', 'opp.right': 'Their right' };

@@ -16,7 +16,7 @@ import { baseOf, isPlaying, splitGames } from './replay-model.mjs';
 import { HttpError } from './errors.mjs';
 import { createSessions, parseLines } from './sessions.mjs';
 import { gameKey } from './games-model.mjs';
-import { gameStats, moveFacts } from './totals-model.mjs';
+import { boardsOf, gameStats, inGameOf, moveFacts } from './totals-model.mjs';
 import { createJobs } from './jobs.mjs';
 import { createLocator } from './locator.mjs';
 import { createReviewer } from './reviewer.mjs';
@@ -77,6 +77,10 @@ const spriteIds = async () => { await pokemonInfo([]); return Object.fromEntries
 // A move of the pinned PokéCal catalog by name, for Totals: its accuracy, its category and the chance of its side effect.
 let moves;
 const moveLookup = () => (moves ??= (async () => moveFacts(JSON.parse(readFileSync(join(POKECAL_DIR, 'public/mcp-catalogs/moves.json'), 'utf8'))))().catch((e) => { moves = undefined; throw e; }));
+// Which abilities and items are in the game, by the same catalogs: what a set that is not known could hold (Totals).
+let playable;
+const catalogList = (name) => { const json = JSON.parse(readFileSync(join(POKECAL_DIR, `public/mcp-catalogs/${name}.json`), 'utf8')); return Array.isArray(json) ? json : Object.values(json)[0]; };
+const inGameLookup = () => (playable ??= (async () => inGameOf(catalogList('abilities'), catalogList('items')))().catch((e) => { playable = undefined; throw e; }));
 
 // The Traditional Chinese names of what a log and the review name, by kind and English name, as PokéCal shows them.
 let chinese;
@@ -191,15 +195,22 @@ export function createApp({ sessionsDir, maxUploadBytes = MAX_UPLOAD, ytDlp, dow
     .sort((a, b) => String(b.created).localeCompare(String(a.created)));
 
   // Totals: import -> the numbers of each of its games (ui/totals-model.mjs gameStats), in the order the list of
-  // battles has them (sessions.mjs summarize). Worked out again only for a log that changed.
+  // battles has them (sessions.mjs summarize). Worked out again only for a log, or a team paste, that changed.
+  // What was expected of each move goes by the board the game loop has at it (battle-loop.mjs, as the review runs it).
   const counted = new Map(); // id -> { rev, games }
   async function totals() {
-    const moveOf = await moveLookup(), out = {};
+    const [moveOf, inGame, { ctx, battleOf }] = await Promise.all([moveLookup(), inGameLookup(), loadReviewer()]), out = {};
     for (const id of sessions.ids()) {
       try {
         if (!sessions.hasLog(id)) continue;
-        const rev = sessions.rev(id);
-        if (counted.get(id)?.rev !== rev) counted.set(id, { rev, games: splitGames(sessions.readLog(id)).filter((g) => g.events.length).map((g) => gameStats(g.events, moveOf)) });
+        const teamPaste = sessions.team(id), rev = `${sessions.rev(id)}|${teamPaste ?? ''}`;
+        if (counted.get(id)?.rev !== rev) {
+          const log = sessions.readLog(id);
+          // A log the game loop cannot follow still has its numbers: the moves' own figures, every chance in doubt.
+          let seen;
+          try { seen = boardsOf(battleOf(ctx, log, { teamPaste: teamPaste ?? '' }), log, { inGame }); } catch { seen = undefined; }
+          counted.set(id, { rev, games: splitGames(log).filter((g) => g.events.length).map((g) => gameStats(g.events, moveOf, seen)) });
+        }
         out[id] = counted.get(id).games;
       } catch { /* a folder removed meanwhile, or a log that cannot be read: the list of battles says so */ }
     }

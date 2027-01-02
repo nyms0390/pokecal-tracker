@@ -718,6 +718,21 @@ function parseGame(frames, game, { sentencesOnly = false, nicknames = { you: {},
     events.at(-1).conf = 'likely';
   }
   let lastConfused = null; // {side, species, t}: "X is confused!" comes just before a self-hit
+  // A Pokémon that could not move (`cant`) and a roll the game showed (`roll`), docs/design.md. The same message read
+  // again within a few seconds, whole or garbled, is one line.
+  const saidAt = new Map();
+  const sayOnce = (line, what) => {
+    const k = `${line.type}|${line.side}|${line.species}|${what}`;
+    if (saidAt.has(k) && line.t - saidAt.get(k) <= 2.5) return;
+    saidAt.set(k, line.t);
+    emit(line);
+  };
+  const cantLine = (base, m, reason) => sayOnce({ ...base, type: 'cant', conf: conf(m.sp), side: m.side, slot: m.slot, species: m.label, reason }, reason);
+  const rollLine = (base, m, what, extra = {}) => sayOnce({ ...base, type: 'roll', conf: conf(m.sp), side: m.side, slot: m.slot, species: m.label, what, ...extra }, `${what}|${extra.item ?? ''}`);
+  // A Protect-like move in the turn after one works one time in three (then nine…): `stalled` is the count of choose
+  // screens at each Pokémon's last one, `stalling` such a move until a message says whether it worked.
+  let turnsSeen = 0, stalling = null;
+  const stalled = new Map();
 
   const lastT = frames.at(-1).t;
   const timeline = [
@@ -812,6 +827,7 @@ function parseGame(frames, game, { sentencesOnly = false, nicknames = { you: {},
     if (ev.kind === 'turn') {
       // The result screen after a win/lose message can match the choose-screen signature (empty plates).
       if (events.some((e) => e.type === 'end')) continue;
+      turnsSeen += 1; stalling = null;
       const snap = turnSnapshot(ev.tu);
       const field = fieldAt(ev.tu, weather);
       placesUntold(ev.t);
@@ -869,6 +885,14 @@ function parseGame(frames, game, { sentencesOnly = false, nicknames = { you: {},
             // Expanding Force hits both foes in Psychic Terrain.
             tgt: mv?.name === 'Expanding Force' && terrain === 'psychic' ? 'allAdjacentFoes' : MOVE_DATA.get(mv?.name)?.target };
           emit(lastMove);
+          if (sp) {
+            const key = `${side}:${sp.name}`, before = stalled.get(key);
+            if (!MOVE_DATA.get(mv?.name)?.stallingMove) { stalled.delete(key); stalling = null; }
+            else if (before !== turnsSeen) {
+              stalling = before === turnsSeen - 1 ? { key, m: { side, slot: lastMove.slot, sp, label: spName } } : null;
+              stalled.set(key, turnsSeen);
+            }
+          } else stalling = null;
           cameInUnread(side, s, base); // a pivot move whose way back and send-out were not read
           break;
         }
@@ -1013,6 +1037,7 @@ function parseGame(frames, game, { sentencesOnly = false, nicknames = { you: {},
         case 'protected': {
           const { side, name } = nameSide(g.who);
           const sp = species(side, name);
+          if (sp && stalling?.key === `${side}:${sp.name}`) { rollLine(base, stalling.m, 'protect'); stalling = null; }
           addTarget(side, sp ? slotOf(side, sp.name) : null);
           if (sp) protectedAt.push({ side, species: sp.name, t: s.t });
           if (tp.ability) revealAbility(base, monOf(g.who), tp.ability);
@@ -1161,7 +1186,26 @@ function parseGame(frames, game, { sentencesOnly = false, nicknames = { you: {},
           break;
         case 'confused':
           lastConfused = { who: g.who, t: s.t };
+          // The game says so each time a confused Pokémon goes to move: one roll of whether it hits itself.
+          rollLine(base, monOf(g.who), 'confusion');
           break;
+        case 'flinch':
+          cantLine(base, monOf(g.who), 'flinch');
+          break;
+        case 'hit-count': {
+          const n = Number(g.n.replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)));
+          if (lastMove?.slot && n > 0) rollLine(base, { side: lastMove.side, slot: lastMove.slot, sp: true, label: lastMove.species }, 'hits', { n });
+          break;
+        }
+        case 'fail':
+          // "But it failed!" straight after a Protect that follows one.
+          if (stalling) { rollLine(base, stalling.m, 'protect', { failed: true }); stalled.delete(stalling.key); stalling = null; }
+          break;
+        case 'protect-up': {
+          const m = monOf(g.who);
+          if (m.key && stalling?.key === m.key) { rollLine(base, stalling.m, 'protect'); stalling = null; }
+          break;
+        }
         case 'confusion-damage':
           if (lastConfused && s.t - lastConfused.t < 8) hpEvent(base, monOf(lastConfused.who), 'confusion');
           break;
@@ -1189,9 +1233,13 @@ function parseGame(frames, game, { sentencesOnly = false, nicknames = { you: {},
         case 'item-end':
         case 'item-remove':
         case 'item-steal':
+        {
           // Focus Sash, Air Balloon, berries eaten, Red Card, Custap Berry, Knock Off's target, Thief's victim.
-          revealItem(base, monOf(g.who), g.item);
+          const m = monOf(g.who), item = revealItem(base, m, g.item);
+          // The two items that work by chance say so each time they do.
+          if ((tp.kind === 'item-endure' && item === 'Focus Band') || (tp.kind === 'item' && item === 'Quick Claw')) rollLine(base, m, 'item', { item });
           break;
+        }
         case 'item-ability': {
           const m = monOf(g.who);
           revealItem(base, m, g.item);
@@ -1239,6 +1287,7 @@ function parseGame(frames, game, { sentencesOnly = false, nicknames = { you: {},
           if (!g.who || !tp.status) break;
           const m = monOf(g.who);
           if (g.item) revealItem(base, m, g.item);
+          if (tp.kind === 'cant-move') cantLine(base, m, tp.status);
           if (!m.key) break;
           if (tp.kind === 'status-end') delete statusOf[m.key];
           else if (!(tp.status === 'psn' && statusOf[m.key] === 'tox')) statusOf[m.key] = tp.status;

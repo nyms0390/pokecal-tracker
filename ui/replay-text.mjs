@@ -44,8 +44,22 @@ export function stepText({ event: e, state }) {
     case 'stat': return `${who(e)} ${listOf(Object.entries(e.stages ?? {}).map(([k, v]) => `${t(STAT_LABEL[k] ?? k)} ${v > 0 ? '+' : ''}${v}`))}`;
     case 'end': return t(e.draw ? 'Draw' : e.winner === 'you' ? 'You won' : e.winner === 'opp' ? 'You lost' : e.forfeit ? 'A side forfeited' : 'Game over');
     case 'field': return fieldWords(e);
+    case 'cant': return t(CANT[e.reason]?.[0] ?? '{who} could not move', { who: who(e) });
+    case 'roll': return rollWords(e, who(e));
     default: return e.type;
   }
+}
+
+// A Pokémon that could not move (`cant`), by its reason: the whole line, and the words after the name in the step list.
+const CANT = { flinch: ['{who} flinched', 'flinched'], par: ["{who} is paralysed and can't move", "is paralysed and can't move"], slp: ['{who} is fast asleep', 'is fast asleep'], frz: ['{who} is frozen solid', 'is frozen solid'] };
+// A roll the game showed (`roll`): the whole line when `who` is given, else the words after the name.
+function rollWords(e, who) {
+  const say = (line, words, params = {}) => (who ? t(line, { who, ...params }) : t(words, params));
+  if (e.what === 'confusion') return say('{who} is confused', 'is confused');
+  if (e.what === 'hits') return say('{who} hit {n} times', 'hit {n} times', { n: e.n ?? '?' });
+  if (e.what === 'item') return say("{who}'s {what} worked", '{what} worked', { what: nameOf('item', e.item ?? '') });
+  if (e.what === 'protect') return e.failed ? say('{who} failed to protect itself', 'failed to protect itself') : say('{who} protected itself', 'protected itself');
+  return who ? `${who} ${e.what ?? e.type}` : e.what ?? e.type;
 }
 
 // A condition of the field or of a side by name: the weather, the terrain, the move that set up anything else.
@@ -111,6 +125,9 @@ function rowOf({ event: e, state }) {
     case 'reveal': return e.ability === 'Illusion' && e.item == null ? row('result', mon(e.species), t('lost its illusion')) : row('result', mon(e.species), e.item != null ? t('holds {what}', { what: nameOf('item', e.item) }) : t('has {what}', { what: nameOf('ability', e.ability) }));
     case 'stat': return row('result', mon(e.species), listOf(Object.entries(e.stages ?? {}).map(([k, v]) => `${t(STAT_LABEL_SHORT[k] ?? k)} ${v > 0 ? '+' : ''}${v}`)));
     case 'field': return row('result', null, fieldWords(e));
+    // Not moving, and what the game says before a Pokémon's own move, is that Pokémon's turn; the rest follows a move.
+    case 'cant': return row('action', mon(e.species), t(CANT[e.reason]?.[1] ?? 'could not move'));
+    case 'roll': return row(e.what === 'confusion' || (e.what === 'item' && e.item === 'Quick Claw') ? 'action' : 'result', mon(e.species), rollWords(e));
     default: return row('result', e.species ? mon(e.species) : null, e.type);
   }
 }
