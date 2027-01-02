@@ -199,6 +199,6 @@
 1502.5  move          Sneasler used Dire Claw!
 1505.3  withdraw-opp  Liam withdrew Whimsicott!
 1507.8  sendout-opp   • Liam sent out Glimmora the Great Friend!
-1509.5  move          Rillaboom used High Horsepower!
+1509.3  move          Rillaboom used High Horsepower!
 1515.8  move          Rillaboom used Grassy Glide!
 1520.3  move          Incineroar used Flare Blitz!

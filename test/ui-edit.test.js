@@ -140,9 +140,11 @@ test('a log with one game gets game numbers when it is split and loses them when
 });
 
 test('a change to one field keeps values the form has no choice for: no slot, an unlisted cause', () => {
+  // No saved log has an hp step with cause "unknown" any more, so one of the fixture's steps is given it.
   const events = log('live-2');
-  const index = events.findIndex((e) => e.type === 'hp' && e.cause === 'unknown');
-  assert.ok(index > 0, 'the fixture has an hp step with cause "unknown"');
+  const index = events.findIndex((e) => e.type === 'hp');
+  assert.ok(index > 0, 'the fixture has an hp step');
+  events[index] = { ...events[index], cause: 'unknown' };
   const out = applyEdit(events, { op: 'update', index, fields: { crit: true } }).events[index];
   assert.deepEqual(out, { ...events[index], crit: true, src: 'manual', conf: 'sure' });
 

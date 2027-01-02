@@ -192,9 +192,17 @@ test('an unread HP change stays unread when the Pokémon switches out and back',
 });
 
 test('a Pokémon the model had as fainted that the log sends out again is not shown at 0%', () => {
-  // floette-window2 game 3 ends in a highlight replay the reader did not skip: a fainted Glimmora is sent out.
-  const g3 = game('floette-window2', 3);
-  const s = g3.steps.find((x) => x.event.type === 'switch' && x.event.in === 'Glimmora' && x.event.t === 1507.75);
+  // A highlight replay the reader did not skip can send out a Pokémon that fainted. The saved logs no longer hold
+  // such a line (the parser leaves out a send-out the game does not allow), so the log is built here.
+  const r = buildReplay([
+    turn(1, ['Floette', 'Incineroar'], ['Glimmora', 'Indeedee']),
+    ev({ type: 'hp', t: 20, side: 'opp', slot: 'left', species: 'Glimmora', from: 100, to: 0, unit: 'pct', cause: 'move' }),
+    ev({ type: 'faint', t: 21, side: 'opp', slot: 'left', species: 'Glimmora' }),
+    ev({ type: 'switch', t: 30, side: 'opp', slot: 'left', out: null, in: 'Whimsicott' }),
+    turn(2, ['Floette', 'Incineroar'], ['Whimsicott', 'Indeedee']),
+    ev({ type: 'switch', t: 50, side: 'opp', slot: 'left', out: 'Whimsicott', in: 'Glimmora' }),
+  ], { type: 'match' });
+  const s = r.steps.at(-1);
   const slot = s.focus.targets[0].split('.')[1];
   const glimmora = s.state.active.opp[slot];
   assert.deepEqual([glimmora.species, glimmora.fainted, glimmora.hp], ['Glimmora', false, null]);
